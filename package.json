@@ -11,6 +11,8 @@
   "homepage": "https://github.com/ermellinka/md-editor",
   "main": "main.js",
   "scripts": {
+    "postinstall": "node scripts/vendor.js",
+    "predist": "node scripts/vendor.js",
     "start": "electron .",
     "dist": "electron-builder",
     "test": "node --test tests/file-store.test.js",
@@ -18,12 +20,12 @@
   },
   "dependencies": {
     "dompurify": "^3.1.6",
-    "marked": "^12.0.2",
-    "mermaid": "^11.17.2"
+    "marked": "^12.0.2"
   },
   "devDependencies": {
     "electron": "^31.3.0",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "mermaid": "^11.17.2"
   },
   "build": {
     "appId": "com.eugenia.mdeditor",

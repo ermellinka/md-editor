@@ -3,7 +3,7 @@ setlocal
 pushd "%~dp0"
 if errorlevel 1 goto directory_error
 
-if exist "node_modules\electron\dist\electron.exe" if exist "node_modules\marked\marked.min.js" if exist "node_modules\dompurify\dist\purify.min.js" if exist "node_modules\mermaid\dist\mermaid.min.js" goto launch
+if exist "node_modules\electron\dist\electron.exe" if exist "node_modules\marked\marked.min.js" if exist "node_modules\dompurify\dist\purify.min.js" if exist "renderer\vendor\mermaid.min.js" goto launch
 
 where npm.cmd >nul 2>&1
 if errorlevel 1 (
