@@ -209,12 +209,42 @@ function render() {
 }
 // Mermaid diagrams: fenced ```mermaid blocks are replaced by SVG after each preview render.
 const diagramCache = new Map(); let diagramQueue = Promise.resolve(), diagramRun = 0, diagramSerial = 0;
+// Calm warm-neutral palette: soft beige nodes, muted borders, dashed group frames.
+const DIAGRAM_PALETTES = {
+  light: { background: '#ffffff', node: '#f3efe8', nodeBorder: '#9a948a', text: '#3d3a35', line: '#8a857c', cluster: '#fbfaf7', clusterBorder: '#d6d2ca', note: '#fcebd6', noteBorder: '#c9a46a', label: '#ffffff' },
+  dark: { background: '#1e1e1e', node: '#2f2c28', nodeBorder: '#6e685f', text: '#e2ddd4', line: '#9c968c', cluster: '#242322', clusterBorder: '#4a4741', note: '#3d3326', noteBorder: '#8a6d3f', label: '#1e1e1e' }
+};
+function diagramConfig(dark) {
+  const p = DIAGRAM_PALETTES[dark ? 'dark' : 'light'];
+  return {
+    startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'base', darkMode: dark,
+    fontFamily: '"Segoe UI", system-ui, sans-serif', fontSize: 14,
+    flowchart: { curve: 'basis', padding: 14, nodeSpacing: 40, rankSpacing: 60, htmlLabels: true },
+    themeVariables: {
+      background: p.background, fontFamily: '"Segoe UI", system-ui, sans-serif', fontSize: '14px',
+      primaryColor: p.node, primaryBorderColor: p.nodeBorder, primaryTextColor: p.text,
+      secondaryColor: p.note, secondaryBorderColor: p.noteBorder, secondaryTextColor: p.text,
+      tertiaryColor: p.cluster, tertiaryBorderColor: p.clusterBorder, tertiaryTextColor: p.text,
+      mainBkg: p.node, nodeBorder: p.nodeBorder, nodeTextColor: p.text, textColor: p.text, titleColor: p.text,
+      lineColor: p.line, defaultLinkColor: p.line, edgeLabelBackground: p.label,
+      clusterBkg: p.cluster, clusterBorder: p.clusterBorder,
+      noteBkgColor: p.note, noteBorderColor: p.noteBorder, noteTextColor: p.text,
+      actorBkg: p.node, actorBorder: p.nodeBorder, actorTextColor: p.text, signalColor: p.line, signalTextColor: p.text, labelBoxBkgColor: p.node, labelBoxBorderColor: p.nodeBorder
+    },
+    themeCSS: `
+      .node rect, .node polygon, .node circle, .node path { stroke-width: 1px; }
+      .node rect { rx: 10px; ry: 10px; }
+      .cluster rect { rx: 14px; ry: 14px; stroke-dasharray: 6 4; stroke-width: 1px; }
+      .cluster-label, .cluster .nodeLabel { font-weight: 600; }
+      .flowchart-link { stroke-width: 1.5px; }`
+  };
+}
 function renderDiagrams() {
   const run = ++diagramRun;
   if (!window.mermaid || !preview.querySelector('pre > code.language-mermaid')) return;
   diagramQueue = diagramQueue.then(async () => {
     const dark = document.body.classList.contains('dark');
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: dark ? 'dark' : 'default', fontFamily: 'inherit' });
+    mermaid.initialize(diagramConfig(dark));
     for (const code of preview.querySelectorAll('pre > code.language-mermaid')) {
       if (run !== diagramRun) return;
       const source = code.textContent, key = (dark ? 'dark:' : 'light:') + source;
