@@ -201,6 +201,30 @@ body {
   color: var(--text);
 }
 
+#tabs-close-all-btn {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+#tabs-close-all-btn:hover {
+  background: var(--btn-hover);
+  color: var(--text);
+}
+
+/* ---------- Mermaid diagrams ---------- */
+.markdown-body .mermaid-diagram { margin: 0 0 16px; overflow-x: auto; text-align: center; }
+.markdown-body .mermaid-diagram svg { max-width: 100%; height: auto; }
+.markdown-body .mermaid-error { margin: -8px 0 16px; padding: 6px 10px; border-left: 3px solid #d73a49; color: #d73a49; font-size: 12px; white-space: pre-wrap; }
+
 /* ---------- Workspace ---------- */
 #workspace {
   flex: 1;

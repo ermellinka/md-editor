@@ -90,6 +90,14 @@ async function closeTab(id) {
     renderTabs(); persist();
   } finally { delete tab.asking; }
 }
+async function closeAllTabs() {
+  if (closing) return;
+  for (const tab of [...tabs]) {
+    if (!tabs.includes(tab)) continue;
+    await closeTab(tab.id);
+    if (tabs.includes(tab)) return; // user cancelled
+  }
+}
 function rebuildBackdrop() {
   const value = editor.value, range = mirroredSelection;
   backdrop.replaceChildren();
@@ -197,6 +205,34 @@ function render() {
   blocks = SourcePreview.render(editor.value, preview, current()?.baseUrl);
   scrollAnchors = null;
   preview.scrollTop = top; rebuildBackdrop(); updateStats(); updateOutline(); updateSearch(false); queueSelection();
+  renderDiagrams();
+}
+// Mermaid diagrams: fenced ```mermaid blocks are replaced by SVG after each preview render.
+const diagramCache = new Map(); let diagramQueue = Promise.resolve(), diagramRun = 0, diagramSerial = 0;
+function renderDiagrams() {
+  const run = ++diagramRun;
+  if (!window.mermaid || !preview.querySelector('pre > code.language-mermaid')) return;
+  diagramQueue = diagramQueue.then(async () => {
+    const dark = document.body.classList.contains('dark');
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: dark ? 'dark' : 'default', fontFamily: 'inherit' });
+    for (const code of preview.querySelectorAll('pre > code.language-mermaid')) {
+      if (run !== diagramRun) return;
+      const source = code.textContent, key = (dark ? 'dark:' : 'light:') + source;
+      let result = diagramCache.get(key);
+      if (!result) {
+        const id = `mermaid-diagram-${++diagramSerial}`;
+        try { result = { svg: (await mermaid.render(id, source)).svg }; }
+        catch (error) { result = { error: String(error?.message || error).split('\n').slice(0, 4).join('\n') }; }
+        document.getElementById(id)?.remove(); document.getElementById('d' + id)?.remove();
+        diagramCache.set(key, result); if (diagramCache.size > 100) diagramCache.delete(diagramCache.keys().next().value);
+      }
+      if (run !== diagramRun || !code.isConnected) continue;
+      const pre = code.parentElement, box = document.createElement('div');
+      if (result.svg) { box.className = 'mermaid-diagram'; box.innerHTML = result.svg; pre.replaceWith(box); }
+      else { box.className = 'mermaid-error'; box.textContent = 'Mermaid: ' + result.error; pre.after(box); }
+    }
+    scrollAnchors = null;
+  }).catch(error => console.warn('Mermaid render failed', error));
 }
 function updateStats() {
   const prefix = editor.value.slice(0, editor.selectionStart);
@@ -255,11 +291,12 @@ $('btn-edit').onclick = () => { setMode('split'); editor.focus(); };
 $('btn-mode').onclick = () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
 function newTab() { if (closing) return; switchTab(createTab().id); setMode('split'); editor.focus(); }
 $('btn-new-tab').onclick = $('tabs-new-btn').onclick = newTab;
+$('tabs-close-all-btn').onclick = closeAllTabs;
 $('btn-open').onclick = async () => openDocument(await request(window.mdApi.openFile()));
 $('btn-save').onclick = () => { remember(); saveTab(current()); };
 $('btn-save-as').onclick = () => { remember(); saveTab(current(), true); };
 function theme(value) { document.body.classList.toggle('dark', value === 'dark'); $('btn-theme').textContent = value === 'dark' ? '☀️' : '🌙'; localStorage.setItem('theme', value); }
-$('btn-theme').onclick = () => theme(document.body.classList.contains('dark') ? 'light' : 'dark');
+$('btn-theme').onclick = () => { theme(document.body.classList.contains('dark') ? 'light' : 'dark'); render(); };
 $('sync-scroll').checked = localStorage.getItem('sync-scroll') !== 'false';
 $('sync-scroll').onchange = () => localStorage.setItem('sync-scroll', $('sync-scroll').checked);
 preview.addEventListener('click', async event => {
@@ -319,7 +356,7 @@ document.addEventListener('keydown', event => {
   if (closing) return;
   const command = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
   if (command) {
-    const global = { s: () => { remember(); saveTab(current(), event.shiftKey); }, o: () => $('btn-open').click(), n: newTab, w: () => closeTab(currentTabId), f: () => showSearch(), h: () => showSearch(true) };
+    const global = { s: () => { remember(); saveTab(current(), event.shiftKey); }, o: () => $('btn-open').click(), n: newTab, w: () => event.shiftKey ? closeAllTabs() : closeTab(currentTabId), f: () => showSearch(), h: () => showSearch(true) };
     if (global[key]) { event.preventDefault(); global[key](); }
     else if (event.key === 'Tab') { event.preventDefault(); const index = tabs.indexOf(current()); switchTab(tabs[(index + (event.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id); }
     else if (document.activeElement === editor && mode !== 'preview-only') {

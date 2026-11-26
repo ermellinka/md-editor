@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
   try {
     await win.loadFile(path.join(__dirname, '../renderer/index.html'));
     const results = await win.webContents.executeJavaScript(`(async () => {
-      const results = [];
+      const results = []; try {
       function check(value, message) { if (!value) throw new Error(message); results.push(message); }
       const tick = () => new Promise(resolve => setTimeout(resolve, 80));
       const source = '# Heading\\n\\nrepeat **repeat** and [repeat](https://example.com/repeat) &amp; <em>raw</em>\\n\\n> quoted **words**\\n\\n| First | Second |\\n|---|---|\\n| alpha | beta |\\n\\n\`\`\`js\\nconst js = 1;\\n\`\`\`\\n\\n![picture](images/a.png)\\n';
@@ -60,6 +60,18 @@ app.whenReady().then(async () => {
       persist(); const session = JSON.parse(localStorage.getItem('md-session-v1')); check(session.tabs.some(tab => tab.content.includes('Paragraph 119')), 'Recovery snapshot contains unsaved draft');
       const html = '<img src=x onerror="window.pwned=true"><script>window.pwned=true<\\/script>'; editor.value = html; changed(); render(); check(!preview.querySelector('script') && !preview.querySelector('[onerror]'), 'Mapped preview remains sanitized');
       await saveTab(current()); check(!dirty(current()), 'Successful save updates baseline');
+      const waitFor = async test => { for (let i = 0; i < 100 && !test(); i++) await new Promise(resolve => setTimeout(resolve, 50)); return test(); };
+      editor.value = '# Diagram\\n\\n\`\`\`mermaid\\nflowchart LR\\n  subgraph P1[До правки]\\n    R1[Запрос] -.-> A1[analyze_content]\\n  end\\n  R2 --> B2[extract]\\n\`\`\`\\n'; changed(); render();
+      check(await waitFor(() => preview.querySelector('.mermaid-diagram svg')), 'Mermaid block renders as SVG');
+      check(!preview.querySelector('code.language-mermaid') && preview.querySelector('.mermaid-diagram').textContent.includes('До правки'), 'Mermaid replaces code and keeps Cyrillic labels');
+      editor.value = '\`\`\`mermaid\\nflowchart LR\\n  A -->\\n\`\`\`\\n'; changed(); render();
+      check(await waitFor(() => preview.querySelector('.mermaid-error')), 'Invalid Mermaid shows an error and keeps source');
+      check(preview.querySelector('code.language-mermaid'), 'Invalid Mermaid source stays visible');
+      await saveTab(current());
+      openDocument({ path: 'F:\\docs\\a.md', key: 'a', content: 'A', baseUrl: 'file:///F:/docs/' }); openDocument({ path: 'F:\\docs\\b.md', key: 'b', content: 'B', baseUrl: 'file:///F:/docs/' });
+      check(tabs.length >= 3, 'Several tabs open before close all');
+      await closeAllTabs(); check(tabs.length === 1 && editor.value === '' && !current().path, 'Close all leaves one empty tab');
+      } catch (error) { throw new Error((results.length ? 'after "' + results.at(-1) + '": ' : '') + error.message); }
       return results;
     })()`);
     console.log(results.map(value => 'PASS ' + value).join('\n'));
@@ -106,5 +118,5 @@ app.whenReady().then(async () => {
     if (errors.filter(message => !message.includes('ERR_FILE_NOT_FOUND')).length) throw new Error(errors.join('\n'));
     console.log('PASS close handshake; saved snapshots: ' + saved.length);
     win.destroy(); app.exit(0);
-  } catch (error) { console.error(error.stack); win.destroy(); app.exit(1); }
+  } catch (error) { console.error(error.stack); if (errors.length) console.error(errors.join(String.fromCharCode(10))); win.destroy(); app.exit(1); }
 });
